@@ -1,0 +1,8 @@
+# Local-only working files that must never be pushed.
+CLAUDE.md
+.claude/settings.local.json
+docs/superpowers/
+
+.vscode/
+node_modules/
+*.log

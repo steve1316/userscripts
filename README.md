@@ -1,0 +1,24 @@
+# userscripts
+
+My Tampermonkey userscripts, collected in one place. Each script is standalone — one folder, one
+`.user.js`, no build step and no shared dependencies.
+
+| Script | Site | What it does |
+| --- | --- | --- |
+| [YouTube Caption Auto-Translate](youtube-caption-autotranslate/) | youtube.com | Auto-translates captions to your target language the moment you turn captions on. |
+| [YouTube Live Chat Layout](youtube-chat-layout/) | youtube.com | Sets the window width at which live chat switches between beside the video and below it. |
+
+## Install
+
+1. Install [Tampermonkey](https://www.tampermonkey.net/) (Chrome or Firefox). [Violentmonkey](https://violentmonkey.github.io/) works too.
+2. Open a script's `.user.js` on GitHub and click **Raw** — Tampermonkey intercepts it and offers an install page.
+
+Alternatively, paste the file's contents into a new script in the Tampermonkey dashboard.
+
+## Settings
+
+Both scripts are configured from the **Tampermonkey menu** — click the Tampermonkey icon while on
+a YouTube page and the script's options appear there, labelled with their current values.
+
+Settings persist via `GM_setValue`, so they survive reinstalling a script as long as its `@name` and
+`@namespace` are unchanged.
