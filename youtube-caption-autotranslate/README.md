@@ -19,9 +19,14 @@ Click the Tampermonkey icon on any YouTube page:
 
 ## Behaviour
 
-It fires **once per enable**, so if you pick a different track by hand afterwards, that choice
-sticks. Captions already in your target language are left alone, as are tracks YouTube marks as not
+If the video has its own subtitles in your target language, it switches to those instead of
+translating: creator-made subtitles first, then auto-generated ones. Regional codes count, so
+`en-US` or `en-GB` subtitles are used as they are when the target is `en`. It only auto-translates
+when the video has nothing in your language, and leaves alone tracks YouTube marks as not
 translatable.
+
+It fires **once per enable**, so if you pick a different track by hand afterwards, that choice
+sticks.
 
 Turning captions on is detected from the CC button's `aria-pressed` state. Because the track list is
 not always ready the instant captions come on, it retries for ~6s before giving up on that enable.
