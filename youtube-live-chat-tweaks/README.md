@@ -9,8 +9,9 @@ busy chats.
 Open [`youtube-live-chat-tweaks.user.js`](youtube-live-chat-tweaks.user.js) and click **Raw**;
 Tampermonkey offers an install page. Then reload YouTube.
 
-This replaces the old **YouTube Live Chat Layout** script. Uninstall that one from the Tampermonkey
-dashboard, or both will move the chat. Tampermonkey keeps settings per script, so set your
+This replaces the old **YouTube Live Chat Layout** script. Its last update does nothing, so it stops
+moving the chat once Tampermonkey updates it. Uninstall it from the dashboard to tidy up. Tampermonkey
+keeps settings per script, so set your
 breakpoint again if you had changed it.
 
 ## Settings
