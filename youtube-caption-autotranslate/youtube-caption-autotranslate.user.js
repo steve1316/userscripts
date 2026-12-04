@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Caption Auto-Translate
 // @namespace    https://github.com/steve1316/youtube-caption-autotranslate
-// @version      0.1.0
+// @version      0.2.0
 // @description  When you turn captions on, automatically translate them to your target language (default English).
 // @author       steve1316
 // @match        *://*.youtube.com/*
@@ -18,8 +18,10 @@
  * When captions turn on (or a video loads with them already on), this translates the active track to your
  * target language via the player API - the same call YouTube's own "Auto-translate" menu makes:
  *   movie_player.setOption("captions","track", { ...currentTrack, translationLanguage: { languageCode, languageName } })
- * It fires once per enable, so a manual track change afterward is respected, and it skips captions already in
- * the target language. The player object lives in the page world, so it is reached via `unsafeWindow`.
+ * If the video has its own subtitles in the target language (creator-made first, then auto-generated), it switches
+ * to those instead of translating; a track counts if its code is the target or a regional form of it (`en-US` for
+ * `en`). It fires once per enable, so a manual track change afterward is respected. The player object lives in
+ * the page world, so it is reached via `unsafeWindow`.
  *
  * Settings live in the Tampermonkey menu (click the Tampermonkey icon on a YouTube page): toggle on/off and
  * set the target language.
@@ -88,13 +90,43 @@
     }
   }
 
-  /** Whether the active track should be auto-translated to the target language. */
-  function needsTranslation(track, targetCode) {
-    if (!track || !track.languageCode) return false;
-    if (track.languageCode === targetCode) return false;
-    if (track.translationLanguage && track.translationLanguage.languageCode === targetCode) return false;
-    if (track.is_translateable === false) return false;
-    return true;
+  /** Whether a language code is the target language or a regional form of it (`en-US` for `en`). */
+  function isTargetLanguage(code, targetCode) {
+    if (!code || !targetCode) return false;
+    const c = code.toLowerCase();
+    const t = targetCode.toLowerCase();
+    return c === t || c.startsWith(t + "-");
+  }
+
+  /**
+   * Decides what to do with the active track: `null` to leave it, `{ track, translate: false }` to switch to the
+   * video's own track in the target language, or `{ track, translate: true }` to auto-translate the active track.
+   */
+  function chooseTrack(current, tracks, targetCode) {
+    if (isTargetLanguage(current.languageCode, targetCode) && !current.translationLanguage) return null;
+    const own = tracks.filter((t) => t && isTargetLanguage(t.languageCode, targetCode));
+    const pick = own.find((t) => t.kind !== "asr") || own[0];
+    if (pick) return { track: pick, translate: false };
+    if (current.translationLanguage && current.translationLanguage.languageCode === targetCode) return null;
+    if (current.is_translateable === false) return null;
+    return { track: current, translate: true };
+  }
+
+  /** The video's caption tracks, auto-generated ones included; empty if the player cannot list them. */
+  function trackList(player) {
+    try {
+      const list = player.getOption("captions", "tracklist", { includeAsr: true });
+      return Array.isArray(list) ? list : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** Switches to one of the video's own tracks, with no translation. */
+  function switchTo(player, track) {
+    try {
+      player.setOption("captions", "track", track);
+    } catch (e) {}
   }
 
   /** Resolves the target language's display name from the player, falling back to the stored name. */
@@ -126,7 +158,7 @@
     }
   }
 
-  /** Applies the translation once captions are on and a track is readable, retrying until it is. */
+  /** Picks or translates the track once captions are on and a track is readable, retrying until it is. */
   function applyOnce() {
     stopRetry();
     if (!settings.enabled) return;
@@ -141,7 +173,9 @@
         return false;
       }
       if (!track || !track.languageCode) return false;
-      if (needsTranslation(track, settings.targetCode)) translate(player, track);
+      const choice = chooseTrack(track, trackList(player), settings.targetCode);
+      if (choice && choice.translate) translate(player, choice.track);
+      else if (choice) switchTo(player, choice.track);
       return true;
     };
     if (attempt()) return;
