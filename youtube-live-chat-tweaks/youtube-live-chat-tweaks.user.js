@@ -1,0 +1,127 @@
+// ==UserScript==
+// @name         YouTube Live Chat Tweaks
+// @namespace    https://github.com/steve1316/youtube-live-chat-tweaks
+// @version      0.1.0
+// @description  Show timestamps on YouTube live chat messages and lighten busy chats.
+// @author       steve1316
+// @match        *://*.youtube.com/*
+// @run-at       document-start
+// @grant        unsafeWindow
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_addValueChangeListener
+// @grant        GM_registerMenuCommand
+// @grant        GM_unregisterMenuCommand
+// ==/UserScript==
+
+/*
+ * Live chat is its own document (`/live_chat`, or `/live_chat_replay` for replays): an iframe on the watch page,
+ * or the whole tab when popped out. Every message already carries a hidden `#timestamp` span; this script shows
+ * it with one injected stylesheet. On a replay YouTube's text is the position in the video, not the clock time.
+ *
+ * Settings live in the Tampermonkey menu (click the Tampermonkey icon on a YouTube page). The menu is registered
+ * by the top-level page; the chat frame reads the same stored settings and follows changes live, no reload.
+ */
+
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "ytLiveChatTweaksSettings";
+  const DEFAULTS = { timestamps: true, skipOffscreen: true, smoothScroll: false, maxMessages: 100 };
+  const YOUTUBE_MAX_MESSAGES = 250; // YouTube's own `maxItemsToDisplay` for the chat list
+  const STYLE_ID = "yt-live-chat-tweaks-style";
+  const LIST_SELECTOR = "yt-live-chat-item-list-renderer";
+  const APPLY_INTERVAL_MS = 1000;
+
+  const IS_CHAT = /^\/live_chat(_replay)?\/?$/.test(location.pathname);
+  const IS_TOP = window.top === window;
+  if (!IS_CHAT && !IS_TOP) return; // some other iframe (embed, ad) - nothing to do
+
+  let settings = loadSettings();
+  let menuIds = [];
+
+  // //////////////////////////////////////////////////////////////////////////////////////////////////
+  // Settings
+
+  /** Merges a stored value over the defaults. */
+  function merged(raw) {
+    return { ...DEFAULTS, ...(raw && typeof raw === "object" ? raw : {}) };
+  }
+
+  /** Loads settings, merged over the defaults. */
+  function loadSettings() {
+    return merged(GM_getValue(STORAGE_KEY, null));
+  }
+
+  /** Persists the current settings. */
+  function saveSettings() {
+    GM_setValue(STORAGE_KEY, settings);
+  }
+
+  /** Applies a settings change: persists, refreshes the menu labels, and re-applies here. */
+  function update(patch) {
+    settings = { ...settings, ...patch };
+    saveSettings();
+    registerMenu();
+    if (IS_CHAT) applyAll();
+  }
+
+  // //////////////////////////////////////////////////////////////////////////////////////////////////
+  // Apply
+
+  /** Builds the stylesheet for the given settings. */
+  function buildCss(s) {
+    const rules = [];
+    if (s.timestamps) rules.push(`${LIST_SELECTOR} #timestamp { display: inline !important; margin-right: 8px; }`);
+    return rules.join("\n");
+  }
+
+  /** Creates or reuses the script's `<style>` and fills it from the current settings. */
+  function applyStyle() {
+    if (!document.documentElement) {
+      // At document-start the root element may not exist yet; retry once it does.
+      const rootObserver = new MutationObserver(function () {
+        if (!document.documentElement) return;
+        rootObserver.disconnect();
+        applyStyle();
+      });
+      rootObserver.observe(document, { childList: true });
+      return;
+    }
+    let style = document.getElementById(STYLE_ID);
+    if (!style) {
+      style = document.createElement("style");
+      style.id = STYLE_ID;
+      document.documentElement.appendChild(style);
+    }
+    style.textContent = buildCss(settings);
+  }
+
+  /** Brings the chat document in line with the current settings. */
+  function applyAll() {
+    applyStyle();
+  }
+
+  // //////////////////////////////////////////////////////////////////////////////////////////////////
+  // Tampermonkey menu
+
+  /** (Re)registers the menu commands so their labels reflect the current settings. */
+  function registerMenu() {
+    if (!IS_TOP) return;
+    if (typeof GM_unregisterMenuCommand === "function") menuIds.forEach((id) => GM_unregisterMenuCommand(id));
+    menuIds = [];
+    const onOff = (value) => (value ? "on" : "off");
+    menuIds.push(GM_registerMenuCommand(`Timestamps: ${onOff(settings.timestamps)}`, () => update({ timestamps: !settings.timestamps })));
+  }
+
+  // //////////////////////////////////////////////////////////////////////////////////////////////////
+  // Start
+
+  registerMenu();
+  if (IS_CHAT) applyAll();
+  GM_addValueChangeListener(STORAGE_KEY, function (_key, _old, value) {
+    settings = merged(value);
+    registerMenu();
+    if (IS_CHAT) applyAll();
+  });
+})();

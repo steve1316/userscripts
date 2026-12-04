@@ -7,6 +7,7 @@ My Tampermonkey userscripts, collected in one place. Each script is standalone �
 | --- | --- | --- |
 | [YouTube Caption Auto-Translate](youtube-caption-autotranslate/) | youtube.com | Auto-translates captions to your target language the moment you turn captions on. |
 | [YouTube Live Chat Layout](youtube-chat-layout/) | youtube.com | Sets the window width at which live chat switches between beside the video and below it. |
+| [YouTube Live Chat Tweaks](youtube-live-chat-tweaks/) | youtube.com | Shows timestamps on live chat messages and lightens busy chats. |
 
 ## Install
 
@@ -17,7 +18,7 @@ Alternatively, paste the file's contents into a new script in the Tampermonkey d
 
 ## Settings
 
-Both scripts are configured from the **Tampermonkey menu** — click the Tampermonkey icon while on
+All scripts are configured from the **Tampermonkey menu** — click the Tampermonkey icon while on
 a YouTube page and the script's options appear there, labelled with their current values.
 
 Settings persist via `GM_setValue`, so they survive reinstalling a script as long as its `@name` and
