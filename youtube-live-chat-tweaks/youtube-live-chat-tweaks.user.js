@@ -76,6 +76,8 @@
   let attributeObserver = null;
   let observedFlexy = null;
   let reconcileScheduled = false;
+  let youtubeTwoColumns = null; // YouTube's own two-column choice while the layout overrides it, null when not overriding
+  let wroteTwoColumns = null; // the two-column state the layout last wrote, so a different value on the page means YouTube changed it
 
   // //////////////////////////////////////////////////////////////////////////////////////////////////
   // Settings
@@ -213,11 +215,34 @@
     observedFlexy = flexy;
   }
 
+  /**
+   * Sets or clears YouTube's two-column flags on the watch page.
+   * @param {Element} flexy - The watch page's `ytd-watch-flexy`.
+   * @param {boolean} on - Whether the page should show two columns.
+   */
+  function setTwoColumns(flexy, on) {
+    TWO_COLUMN_ATTRS.forEach((attr) => (on ? flexy.setAttribute(attr, "") : flexy.removeAttribute(attr)));
+  }
+
+  /**
+   * Puts back YouTube's own two-column choice once the page has no live chat, so a normal video opened from a stream is not left stacked.
+   * @param {Element} flexy - The watch page's `ytd-watch-flexy`.
+   */
+  function restoreYouTubeLayout(flexy) {
+    if (youtubeTwoColumns === null) return;
+    setTwoColumns(flexy, youtubeTwoColumns);
+    youtubeTwoColumns = wroteTwoColumns = null;
+  }
+
   /** Brings the chat position in line with the desired layout, doing nothing when it already matches. */
   function reconcile() {
     const flexy = document.querySelector(LAYOUT.flexy);
     const chatFrame = document.querySelector(LAYOUT.liveChatFrame);
-    if (!flexy || !chatFrame) return; // not a watch page with live chat
+    if (!flexy) return;
+    if (!chatFrame) {
+      restoreYouTubeLayout(flexy); // not a live chat page (any more)
+      return;
+    }
     ensureAttributeObserver(flexy);
     if (HANDS_OFF_ATTRS.some((attr) => flexy.hasAttribute(attr))) return; // theater/fullscreen - hands off
 
@@ -230,15 +255,17 @@
     const matches = want === "side" ? chatOnSide && hasTwoColumns : !chatOnSide && !hasTwoColumns;
     if (matches) return;
 
+    if (hasTwoColumns !== wroteTwoColumns) youtubeTwoColumns = hasTwoColumns; // YouTube changed it since our last write
+    wroteTwoColumns = want === "side";
     if (want === "side") {
       const secondaryInner = document.querySelector(LAYOUT.secondaryInner);
       if (!secondaryInner) return;
-      TWO_COLUMN_ATTRS.forEach((attr) => flexy.setAttribute(attr, ""));
+      setTwoColumns(flexy, true);
       if (!chatOnSide) secondaryInner.insertBefore(chatContainer, secondaryInner.firstChild);
     } else {
       const below = document.querySelector(LAYOUT.belowPrimary);
       if (!below) return;
-      TWO_COLUMN_ATTRS.forEach((attr) => flexy.removeAttribute(attr));
+      setTwoColumns(flexy, false);
       if (chatOnSide) below.insertBefore(chatContainer, below.firstChild);
     }
   }
