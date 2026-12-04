@@ -13,6 +13,8 @@ Click the Tampermonkey icon on any YouTube page:
 
 - **Timestamps**: show the time each message was sent. On a chat replay, YouTube shows the
   position in the video instead.
+- **Skip drawing off-screen messages**: the browser skips layout and painting for messages
+  scrolled out of view, which is most of the list.
 
 Changes apply to open chats straight away, without a reload.
 
