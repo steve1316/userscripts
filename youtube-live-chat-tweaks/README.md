@@ -15,6 +15,8 @@ Click the Tampermonkey icon on any YouTube page:
   position in the video instead.
 - **Skip drawing off-screen messages**: the browser skips layout and painting for messages
   scrolled out of view, which is most of the list.
+- **Messages kept** (default 100): how many messages the chat list holds. YouTube keeps 250;
+  fewer means less for the browser to manage. Older messages drop off the top sooner.
 
 Changes apply to open chats straight away, without a reload.
 
@@ -24,3 +26,8 @@ Live chat is its own page (`/live_chat`, or `/live_chat_replay` for replays), sh
 the watch page or as the whole tab when popped out. Every message already carries a hidden
 `#timestamp`; the script shows it with one injected stylesheet. The menu is registered by the
 top-level page, and the chat frame follows the stored settings.
+
+The message count is YouTube's own `maxItemsToDisplay` on the chat list, re-applied every second
+because YouTube can reset it. If YouTube renames it, that setting stops working but chat is
+unaffected. There is no smooth-scrolling switch: YouTube manages its smooth scrolling itself, and
+it costs little next to drawing messages.
