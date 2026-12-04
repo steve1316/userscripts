@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube Caption Auto-Translate
 // @namespace    https://github.com/steve1316/youtube-caption-autotranslate
-// @version      0.1.0
+// @version      0.2.0
 // @description  When you turn captions on, automatically translate them to your target language (default English).
 // @author       steve1316
 // @match        *://*.youtube.com/*
