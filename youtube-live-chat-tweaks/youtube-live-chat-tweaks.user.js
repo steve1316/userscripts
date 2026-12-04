@@ -2,7 +2,7 @@
 // @name         YouTube Live Chat Tweaks
 // @namespace    https://github.com/steve1316/youtube-live-chat-tweaks
 // @version      0.1.0
-// @description  Show timestamps on YouTube live chat messages and lighten busy chats.
+// @description  Show timestamps on YouTube live chat messages, open chat on Live chat, and lighten busy chats.
 // @author       steve1316
 // @match        *://*.youtube.com/*
 // @run-at       document-start
@@ -19,6 +19,10 @@
  * or the whole tab when popped out. Every message already carries a hidden `#timestamp` span; this script shows
  * it with one injected stylesheet. On a replay YouTube's text is the position in the video, not the clock time.
  *
+ * Chat opens on "Live chat" (every message) instead of YouTube's "Top chat", once per chat load: the script clicks
+ * the second entry of YouTube's own Top chat / Live chat menu, by position because the titles are translated.
+ * Picking Top chat afterwards sticks for that chat.
+ *
  * For busy chats it lowers how many messages YouTube keeps in the list (`data.maxItemsToDisplay` on the chat
  * list, 250 by default). The value is re-applied every second because YouTube can reset it; if YouTube renames
  * it, that tweak just stops working.
@@ -31,10 +35,11 @@
   "use strict";
 
   const STORAGE_KEY = "ytLiveChatTweaksSettings";
-  const DEFAULTS = { timestamps: true, maxMessages: 100 };
+  const DEFAULTS = { timestamps: true, liveChat: true, maxMessages: 100 };
   const YOUTUBE_MAX_MESSAGES = 250; // YouTube's own `maxItemsToDisplay` for the chat list
   const STYLE_ID = "yt-live-chat-tweaks-style";
   const LIST_SELECTOR = "yt-live-chat-item-list-renderer";
+  const CHAT_MODE_ENTRIES = "yt-sort-filter-sub-menu-renderer tp-yt-paper-listbox > a"; // Top chat, then Live chat
   const APPLY_INTERVAL_MS = 1000;
   const MIN_MESSAGES = 20;
   const MAX_MESSAGES = 1000;
@@ -45,6 +50,7 @@
 
   let settings = loadSettings();
   let menuIds = [];
+  let chatModeDone = false; // the Live chat switch happens once per chat load
 
   // //////////////////////////////////////////////////////////////////////////////////////////////////
   // Settings
@@ -115,10 +121,29 @@
     }
   }
 
+  /** Switches a chat that opened on Top chat to Live chat, once; skips silently if YouTube's menu changed. */
+  function applyChatMode() {
+    if (!settings.liveChat || chatModeDone) return;
+    try {
+      const entries = document.querySelectorAll(CHAT_MODE_ENTRIES);
+      if (entries.length < 2) return; // menu not built yet (or YouTube changed it)
+      chatModeDone = true;
+      if (entries[0].classList.contains("iron-selected")) entries[1].click();
+    } catch (e) {
+      // YouTube changed something; leave its chat alone.
+    }
+  }
+
+  /** Re-applies the parts that depend on YouTube's chat list, which appears late and can be reset. */
+  function tick() {
+    applyListTuning();
+    applyChatMode();
+  }
+
   /** Brings the chat document in line with the current settings. */
   function applyAll() {
     applyStyle();
-    applyListTuning();
+    tick();
   }
 
   // //////////////////////////////////////////////////////////////////////////////////////////////////
@@ -139,6 +164,7 @@
     menuIds = [];
     const onOff = (value) => (value ? "on" : "off");
     menuIds.push(GM_registerMenuCommand(`Timestamps: ${onOff(settings.timestamps)}`, () => update({ timestamps: !settings.timestamps })));
+    menuIds.push(GM_registerMenuCommand(`Open on Live chat: ${onOff(settings.liveChat)}`, () => update({ liveChat: !settings.liveChat })));
     menuIds.push(GM_registerMenuCommand(`Messages kept: ${settings.maxMessages} (YouTube default ${YOUTUBE_MAX_MESSAGES})...`, promptMaxMessages));
   }
 
@@ -148,7 +174,7 @@
   registerMenu();
   if (IS_CHAT) {
     applyAll();
-    setInterval(applyListTuning, APPLY_INTERVAL_MS); // the list appears later, and YouTube may reset the value
+    setInterval(tick, APPLY_INTERVAL_MS); // the list and menu appear later, and YouTube may reset the value
   }
   GM_addValueChangeListener(STORAGE_KEY, function (_key, _old, value) {
     settings = merged(value);

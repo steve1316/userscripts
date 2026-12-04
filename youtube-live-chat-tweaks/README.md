@@ -1,6 +1,7 @@
 # YouTube Live Chat Tweaks
 
-Shows a timestamp on every YouTube live chat message, and lightens busy chats.
+Shows a timestamp on every YouTube live chat message, opens chat on "Live chat" instead of
+"Top chat", and lightens busy chats.
 
 ## Install
 
@@ -13,6 +14,8 @@ Click the Tampermonkey icon on any YouTube page:
 
 - **Timestamps**: show the time each message was sent. On a chat replay, YouTube shows the
   position in the video instead.
+- **Open on Live chat** (default on): switch chat from YouTube's "Top chat" to "Live chat", which
+  shows every message, once each time a chat opens. Picking Top chat afterwards sticks for that chat.
 - **Messages kept** (default 100): how many messages the chat list holds. YouTube keeps 250;
   fewer means less for the browser to manage. Older messages drop off the top sooner.
 
