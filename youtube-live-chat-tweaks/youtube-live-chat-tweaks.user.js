@@ -19,9 +19,9 @@
  * or the whole tab when popped out. Every message already carries a hidden `#timestamp` span; this script shows
  * it with one injected stylesheet. On a replay YouTube's text is the position in the video, not the clock time.
  *
- * For busy chats it lets the browser skip drawing messages scrolled out of view, and lowers how many messages
- * YouTube keeps in the list (`data.maxItemsToDisplay` on the chat list, 250 by default). The list value is
- * re-applied every second because YouTube can reset it; if YouTube renames it, that tweak just stops working.
+ * For busy chats it lowers how many messages YouTube keeps in the list (`data.maxItemsToDisplay` on the chat
+ * list, 250 by default). The value is re-applied every second because YouTube can reset it; if YouTube renames
+ * it, that tweak just stops working.
  *
  * Settings live in the Tampermonkey menu (click the Tampermonkey icon on a YouTube page). The menu is registered
  * by the top-level page; the chat frame reads the same stored settings and follows changes live, no reload.
@@ -31,7 +31,7 @@
   "use strict";
 
   const STORAGE_KEY = "ytLiveChatTweaksSettings";
-  const DEFAULTS = { timestamps: true, skipOffscreen: true, maxMessages: 100 };
+  const DEFAULTS = { timestamps: true, maxMessages: 100 };
   const YOUTUBE_MAX_MESSAGES = 250; // YouTube's own `maxItemsToDisplay` for the chat list
   const STYLE_ID = "yt-live-chat-tweaks-style";
   const LIST_SELECTOR = "yt-live-chat-item-list-renderer";
@@ -79,8 +79,6 @@
   function buildCss(s) {
     const rules = [];
     if (s.timestamps) rules.push(`${LIST_SELECTOR} #timestamp { display: inline !important; margin-right: 8px; }`);
-    // Lets the browser skip layout and paint for messages scrolled out of view.
-    if (s.skipOffscreen) rules.push(`${LIST_SELECTOR} #items > * { content-visibility: auto; contain-intrinsic-size: auto 32px; }`);
     return rules.join("\n");
   }
 
@@ -141,7 +139,6 @@
     menuIds = [];
     const onOff = (value) => (value ? "on" : "off");
     menuIds.push(GM_registerMenuCommand(`Timestamps: ${onOff(settings.timestamps)}`, () => update({ timestamps: !settings.timestamps })));
-    menuIds.push(GM_registerMenuCommand(`Skip drawing off-screen messages: ${onOff(settings.skipOffscreen)}`, () => update({ skipOffscreen: !settings.skipOffscreen })));
     menuIds.push(GM_registerMenuCommand(`Messages kept: ${settings.maxMessages} (YouTube default ${YOUTUBE_MAX_MESSAGES})...`, promptMaxMessages));
   }
 

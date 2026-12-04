@@ -13,8 +13,6 @@ Click the Tampermonkey icon on any YouTube page:
 
 - **Timestamps**: show the time each message was sent. On a chat replay, YouTube shows the
   position in the video instead.
-- **Skip drawing off-screen messages**: the browser skips layout and painting for messages
-  scrolled out of view, which is most of the list.
 - **Messages kept** (default 100): how many messages the chat list holds. YouTube keeps 250;
   fewer means less for the browser to manage. Older messages drop off the top sooner.
 
@@ -31,3 +29,11 @@ The message count is YouTube's own `maxItemsToDisplay` on the chat list, re-appl
 because YouTube can reset it. If YouTube renames it, that setting stops working but chat is
 unaffected. There is no smooth-scrolling switch: YouTube manages its smooth scrolling itself, and
 it costs little next to drawing messages.
+
+## Performance
+
+Measured in a headless Chromium with generated chat at 20 and 50 messages a second, main-thread
+time per second of chat. Keeping 100 messages instead of 250 cut it by about 10-30% (for example
+170 to 120 ms at 20 msg/s) and roughly halved what the chat holds in the page. Neither setup had
+long tasks (over 50 ms). A "skip drawing off-screen messages" option (`content-visibility`) was
+tried and removed: it added about 15-20 ms a second instead of saving any.
