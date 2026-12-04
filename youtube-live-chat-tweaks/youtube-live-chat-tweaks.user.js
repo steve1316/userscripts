@@ -2,7 +2,7 @@
 // @name         YouTube Live Chat Tweaks
 // @namespace    https://github.com/steve1316/youtube-live-chat-tweaks
 // @version      0.1.0
-// @description  Show timestamps on YouTube live chat messages, open chat on Live chat, and lighten busy chats.
+// @description  Place YouTube live chat beside or below the video, show message timestamps, open chat on Live chat, and lighten busy chats.
 // @author       steve1316
 // @match        *://*.youtube.com/*
 // @run-at       document-start
@@ -15,6 +15,13 @@
 // ==/UserScript==
 
 /*
+ * Layout (watch page): chooses the window width at which live chat sits beside the video or below it, instead of
+ * YouTube's own breakpoint. YouTube toggles the `is-two-columns_` attribute on `ytd-watch-flexy` and moves
+ * `#chat-container` between `#secondary-inner` (beside) and the primary column's `#below` (stacked). The script does
+ * the same at your breakpoint and re-applies when YouTube re-asserts its layout. "Always beside" and "Always below"
+ * ignore the width. The default breakpoint is display-aware: 1500px on a 1440p/2K+ monitor, 850px on 1080p.
+ * Theater and fullscreen are left to YouTube.
+ *
  * Live chat is its own document (`/live_chat`, or `/live_chat_replay` for replays): an iframe on the watch page,
  * or the whole tab when popped out. Every message already carries a hidden `#timestamp` span; this script shows
  * it with one injected stylesheet. On a replay YouTube's text is the position in the video, not the clock time.
@@ -35,7 +42,7 @@
   "use strict";
 
   const STORAGE_KEY = "ytLiveChatTweaksSettings";
-  const DEFAULTS = { timestamps: true, liveChat: true, maxMessages: 100 };
+  const DEFAULTS = { layoutMode: "breakpoint", breakpointPx: null, timestamps: true, liveChat: true, maxMessages: 100 };
   const YOUTUBE_MAX_MESSAGES = 250; // YouTube's own `maxItemsToDisplay` for the chat list
   const STYLE_ID = "yt-live-chat-tweaks-style";
   const LIST_SELECTOR = "yt-live-chat-item-list-renderer";
@@ -44,13 +51,31 @@
   const MIN_MESSAGES = 20;
   const MAX_MESSAGES = 1000;
 
+  const LAYOUT = {
+    flexy: "ytd-watch-flexy",
+    liveChatFrame: "ytd-live-chat-frame#chat",
+    chatContainer: "#chat-container",
+    secondaryInner: "#secondary-inner",
+    belowPrimary: "#primary #below",
+    secondary: "#secondary",
+  };
+  const TWO_COLUMN_ATTRS = ["is-two-columns_", "default-two-column-layout"];
+  const HANDS_OFF_ATTRS = ["theater", "fullscreen"];
+  const LAYOUT_RETRY_DELAYS_MS = [500, 1500, 3000];
+  const LARGE_WIDTH_THRESHOLD = 2400; // physical pixels; at or above this the display counts as 1440p/2K+
+  const LARGE_HEIGHT_THRESHOLD = 1350;
+
   const IS_CHAT = /^\/live_chat(_replay)?\/?$/.test(location.pathname);
   const IS_TOP = window.top === window;
   if (!IS_CHAT && !IS_TOP) return; // some other iframe (embed, ad) - nothing to do
+  const IS_LAYOUT = IS_TOP && !IS_CHAT; // the watch page (or any top-level YouTube page) that hosts the chat frame
 
   let settings = loadSettings();
   let menuIds = [];
   let chatModeDone = false; // the Live chat switch happens once per chat load
+  let attributeObserver = null;
+  let observedFlexy = null;
+  let reconcileScheduled = false;
 
   // //////////////////////////////////////////////////////////////////////////////////////////////////
   // Settings
@@ -76,6 +101,7 @@
     saveSettings();
     registerMenu();
     if (IS_CHAT) applyAll();
+    if (IS_LAYOUT) scheduleReconcile();
   }
 
   // //////////////////////////////////////////////////////////////////////////////////////////////////
@@ -147,7 +173,87 @@
   }
 
   // //////////////////////////////////////////////////////////////////////////////////////////////////
+  // Layout (watch page)
+
+  /** Default breakpoint (px) from the display's physical resolution: 1500 on 1440p/2K+, else 850. */
+  function defaultBreakpointPx() {
+    const ratio = window.devicePixelRatio || 1;
+    const width = Math.round(window.screen.width * ratio);
+    const height = Math.round(window.screen.height * ratio);
+    return width >= LARGE_WIDTH_THRESHOLD || height >= LARGE_HEIGHT_THRESHOLD ? 1500 : 850;
+  }
+
+  /** The breakpoint in effect: the user's value if set, otherwise the display default. */
+  function effectiveBreakpointPx() {
+    return settings.breakpointPx ?? defaultBreakpointPx();
+  }
+
+  /** Decides where chat should sit for the current layout mode and window width. */
+  function desiredLayout(width) {
+    if (settings.layoutMode !== "breakpoint") return settings.layoutMode;
+    return width >= effectiveBreakpointPx() ? "side" : "below";
+  }
+
+  /** Coalesces bursts of triggers into one reconcile per frame. */
+  function scheduleReconcile() {
+    if (reconcileScheduled) return;
+    reconcileScheduled = true;
+    requestAnimationFrame(function () {
+      reconcileScheduled = false;
+      reconcile();
+    });
+  }
+
+  /** Attaches (once per flexy element) an observer for YouTube's own layout-attribute changes. */
+  function ensureAttributeObserver(flexy) {
+    if (observedFlexy === flexy) return;
+    if (attributeObserver) attributeObserver.disconnect();
+    attributeObserver = new MutationObserver(scheduleReconcile);
+    attributeObserver.observe(flexy, { attributes: true, attributeFilter: TWO_COLUMN_ATTRS.concat(HANDS_OFF_ATTRS) });
+    observedFlexy = flexy;
+  }
+
+  /** Brings the chat position in line with the desired layout, doing nothing when it already matches. */
+  function reconcile() {
+    const flexy = document.querySelector(LAYOUT.flexy);
+    const chatFrame = document.querySelector(LAYOUT.liveChatFrame);
+    if (!flexy || !chatFrame) return; // not a watch page with live chat
+    ensureAttributeObserver(flexy);
+    if (HANDS_OFF_ATTRS.some((attr) => flexy.hasAttribute(attr))) return; // theater/fullscreen - hands off
+
+    const chatContainer = chatFrame.closest(LAYOUT.chatContainer);
+    if (!chatContainer) return;
+
+    const want = desiredLayout(window.innerWidth);
+    const chatOnSide = !!chatContainer.closest(LAYOUT.secondary);
+    const hasTwoColumns = flexy.hasAttribute("is-two-columns_");
+    const matches = want === "side" ? chatOnSide && hasTwoColumns : !chatOnSide && !hasTwoColumns;
+    if (matches) return;
+
+    if (want === "side") {
+      const secondaryInner = document.querySelector(LAYOUT.secondaryInner);
+      if (!secondaryInner) return;
+      TWO_COLUMN_ATTRS.forEach((attr) => flexy.setAttribute(attr, ""));
+      if (!chatOnSide) secondaryInner.insertBefore(chatContainer, secondaryInner.firstChild);
+    } else {
+      const below = document.querySelector(LAYOUT.belowPrimary);
+      if (!below) return;
+      TWO_COLUMN_ATTRS.forEach((attr) => flexy.removeAttribute(attr));
+      if (chatOnSide) below.insertBefore(chatContainer, below.firstChild);
+    }
+  }
+
+  // //////////////////////////////////////////////////////////////////////////////////////////////////
   // Tampermonkey menu
+
+  /** Prompts for a breakpoint width and switches to breakpoint mode. */
+  function promptBreakpoint() {
+    const current = effectiveBreakpointPx();
+    const input = window.prompt("Chat sits BESIDE the video when the window is at least this many pixels wide (narrower than this, chat stacks BELOW):", String(current));
+    if (input === null) return;
+    const value = parseInt(input, 10);
+    if (Number.isFinite(value) && value >= 0) update({ layoutMode: "breakpoint", breakpointPx: value });
+  }
 
   /** Prompts for how many messages to keep in the chat list. */
   function promptMaxMessages() {
@@ -163,6 +269,12 @@
     if (typeof GM_unregisterMenuCommand === "function") menuIds.forEach((id) => GM_unregisterMenuCommand(id));
     menuIds = [];
     const onOff = (value) => (value ? "on" : "off");
+    const mark = (mode) => (settings.layoutMode === mode ? "● " : "○ ");
+    const custom = settings.breakpointPx === null ? `auto ${defaultBreakpointPx()}` : String(settings.breakpointPx);
+    menuIds.push(GM_registerMenuCommand(`${mark("breakpoint")}Breakpoint: beside when window >= ${effectiveBreakpointPx()}px`, () => update({ layoutMode: "breakpoint" })));
+    menuIds.push(GM_registerMenuCommand(`${mark("side")}Always beside the video`, () => update({ layoutMode: "side" })));
+    menuIds.push(GM_registerMenuCommand(`${mark("below")}Always below the video`, () => update({ layoutMode: "below" })));
+    menuIds.push(GM_registerMenuCommand(`Set breakpoint width... (now ${custom}px)`, promptBreakpoint));
     menuIds.push(GM_registerMenuCommand(`Timestamps: ${onOff(settings.timestamps)}`, () => update({ timestamps: !settings.timestamps })));
     menuIds.push(GM_registerMenuCommand(`Open on Live chat: ${onOff(settings.liveChat)}`, () => update({ liveChat: !settings.liveChat })));
     menuIds.push(GM_registerMenuCommand(`Messages kept: ${settings.maxMessages} (YouTube default ${YOUTUBE_MAX_MESSAGES})...`, promptMaxMessages));
@@ -176,9 +288,17 @@
     applyAll();
     setInterval(tick, APPLY_INTERVAL_MS); // the list and menu appear later, and YouTube may reset the value
   }
+  if (IS_LAYOUT) {
+    window.addEventListener("resize", scheduleReconcile, { passive: true });
+    document.addEventListener("yt-navigate-finish", scheduleReconcile);
+    document.addEventListener("yt-page-data-updated", scheduleReconcile);
+    scheduleReconcile();
+    LAYOUT_RETRY_DELAYS_MS.forEach((delay) => setTimeout(scheduleReconcile, delay));
+  }
   GM_addValueChangeListener(STORAGE_KEY, function (_key, _old, value) {
     settings = merged(value);
     registerMenu();
     if (IS_CHAT) applyAll();
+    if (IS_LAYOUT) scheduleReconcile();
   });
 })();

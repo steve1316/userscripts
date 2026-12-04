@@ -6,8 +6,7 @@ My Tampermonkey userscripts, collected in one place. Each script is standalone â
 | Script | Site | What it does |
 | --- | --- | --- |
 | [YouTube Caption Auto-Translate](youtube-caption-autotranslate/) | youtube.com | Auto-translates captions to your target language the moment you turn captions on. |
-| [YouTube Live Chat Layout](youtube-chat-layout/) | youtube.com | Sets the window width at which live chat switches between beside the video and below it. |
-| [YouTube Live Chat Tweaks](youtube-live-chat-tweaks/) | youtube.com | Shows timestamps on live chat messages, opens chat on "Live chat", and lightens busy chats. |
+| [YouTube Live Chat Tweaks](youtube-live-chat-tweaks/) | youtube.com | Places live chat beside or below the video at your breakpoint, shows message timestamps, opens chat on "Live chat", and lightens busy chats. |
 
 ## Install
 
