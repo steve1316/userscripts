@@ -32,8 +32,9 @@ it costs little next to drawing messages.
 
 ## Performance
 
-Measured in a headless Chromium with generated chat at 20 and 50 messages a second, main-thread
-time per second of chat. Keeping 100 messages instead of 250 cut it by about 10-30% (for example
-170 to 120 ms at 20 msg/s) and roughly halved what the chat holds in the page. Neither setup had
-long tasks (over 50 ms). A "skip drawing off-screen messages" option (`content-visibility`) was
-tried and removed: it added about 15-20 ms a second instead of saving any.
+Measured in a headless Chromium with generated chat, as main-thread time per second, two runs of
+each setting in one session. Keeping 100 messages instead of 250 cut it from 174-181 to 130-137 ms
+at 20 messages a second (about 25%), and from 190-198 to 158-160 ms at 50 a second (about 18%). The
+chat page held about 7,600 elements instead of 12,200. Neither setting had long tasks (over 50 ms).
+A "skip drawing off-screen messages" option (`content-visibility`) was tried and removed: it added
+about 15-20 ms a second instead of saving any.
