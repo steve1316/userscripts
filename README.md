@@ -7,6 +7,7 @@ My Tampermonkey userscripts, collected in one place. Each script is standalone â
 | --- | --- | --- |
 | [YouTube Caption Auto-Translate](youtube-caption-autotranslate/) | youtube.com | Auto-translates captions to your target language the moment you turn captions on. |
 | [YouTube Live Chat Tweaks](youtube-live-chat-tweaks/) | youtube.com | Places live chat beside or below the video at your breakpoint, shows message timestamps, opens chat on "Live chat", and lightens busy chats. |
+| [YouTube Playlist Sort](youtube-playlist-sort/) | youtube.com | Plays any playlist oldest to newest or newest to oldest by upload date. |
 
 ## Install
 
